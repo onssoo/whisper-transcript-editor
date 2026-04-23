@@ -42,6 +42,18 @@ try:
 except ImportError:
     whisper_module = None
 
+# ---------------------------------------------------------------------------
+# Apple Silicon acceleration (MPS via PyTorch)
+# ---------------------------------------------------------------------------
+_WHY_DEVICE = "cpu"
+if whisper_module is not None:
+    try:
+        import torch
+        if torch.backends.mps.is_available() and torch.backends.mps.is_built():
+            _WHY_DEVICE = "mps"
+    except Exception:
+        pass
+
 
 class WhisperTranscriptEditor:
     # Regex to parse lines like: [00:00 - 00:05] Unknown: some text here
@@ -156,11 +168,18 @@ class WhisperTranscriptEditor:
         self.spk_btn_container.grid(row=3, column=0, sticky=tk.NSEW, pady=(0, 6))
 
         # Bottom-left hint, slightly larger
+        dev_hint = f"device: {_WHY_DEVICE.upper()}\n"
+        if _WHY_DEVICE == "mps":
+            dev_hint += "Metal (Apple Silicon)\n\n"
+        else:
+            dev_hint += "\n"
         hint = ttk.Label(
             sidebar,
             text=(
-                "medium = best quality\n"
-                "on CPU-only Mac\n\n"
+                f"{dev_hint}"
+                "medium = fast, good\n"
+                "large  = best quality\n"
+                "(16 GB handles both)\n\n"
                 "Shortcuts:\n"
                 "Cmd+1..9  assign speaker\n"
                 "Cmd+S     save markdown\n\n"
@@ -255,7 +274,8 @@ class WhisperTranscriptEditor:
         if whisper_module is None:
             self.set_status("WARNING: openai-whisper not installed. Run: pip install -U openai-whisper")
         else:
-            self.set_status("Ready — select an audio file and hit Transcribe.")
+            dev = f" on {_WHY_DEVICE.upper()}" if _WHY_DEVICE != "cpu" else ""
+            self.set_status(f"Ready{dev} — select an audio file and hit Transcribe.")
         self._macos_activate()
 
     def _macos_activate(self):
@@ -326,12 +346,12 @@ class WhisperTranscriptEditor:
             model_name = self.model_name.get()
             if self.whisper_model is None or self._loaded_model_name != model_name:
                 self.root.after(0, lambda: self.set_status(
-                    f"Loading Whisper model '{model_name}'… (one-time)"))
-                self.whisper_model = whisper_module.load_model(model_name)
+                    f"Loading Whisper model '{model_name}' on {_WHY_DEVICE.upper()}… (one-time)"))
+                self.whisper_model = whisper_module.load_model(model_name, device=_WHY_DEVICE)
                 self._loaded_model_name = model_name
 
             self.root.after(0, lambda: self.set_status(
-                f"Transcribing with '{model_name}'… please wait (CPU-only can take a while)"))
+                f"Transcribing with '{model_name}' on {_WHY_DEVICE.upper()}… please wait"))
 
             result = self.whisper_model.transcribe(self.audio_path, verbose=False)
             segments = result.get("segments", [])

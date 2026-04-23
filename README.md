@@ -54,8 +54,13 @@ Or open the bundled macOS app (if built).
 
 ## Model Notes
 
-- `small` (~461 MB) — faster, merges more segments
-- `medium` (~1.4 GB) — better segment splitting, recommended for multi-speaker
+| Model | Size | Speed | Quality |
+|-------|------|-------|---------|
+| `small` | ~461 MB | fastest | merges more segments |
+| `medium` | ~1.4 GB | fast | good segment splitting |
+| `large` | ~2.9 GB | slower | best accuracy |
+
+On this M1 Pro with 16 GB RAM, **Metal (MPS)** is auto-detected and used for acceleration. `medium` is the sweet spot for meetings; `large` is viable if you need maximum accuracy.
 
 ## License
 
